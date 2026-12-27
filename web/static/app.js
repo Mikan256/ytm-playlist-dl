@@ -22,6 +22,11 @@
     cancelled: ["キャンセル", "idle"],
   };
 
+  const EMPTY_LOG = "まだログはありません";
+  const EMPTY_HISTORY = "過去の実行はまだありません";
+  const START_LABEL = "ダウンロード開始";
+  const INFO_LABEL = "情報取得";
+
   async function api(path, options = {}) {
     const response = await fetch(path, {
       headers: { "Content-Type": "application/json" },
@@ -87,6 +92,33 @@
     for (const id of ["start-button", "dry-run-button", "info-button"]) {
       $(id).disabled = busy;
     }
+  }
+
+  function setEmptyMessage(list, message) {
+    const item = document.createElement("li");
+    item.className = "empty";
+    item.textContent = message;
+    list.replaceChildren(item);
+  }
+
+  function setProgress(percent) {
+    const value = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    const bar = $("progress-bar");
+    bar.style.width = `${value}%`;
+    bar.setAttribute("aria-valuenow", String(value));
+    bar.setAttribute("aria-valuetext", `${value}%`);
+    $("progress-percent").textContent = `${value}%`;
+  }
+
+  function setStartRunning(running) {
+    const button = $("start-button");
+    button.textContent = running ? "実行中…" : START_LABEL;
+    const logo = document.querySelector(".logo");
+    if (logo) logo.classList.toggle("spinning", running);
+  }
+
+  function setInfoLoading(loading) {
+    $("info-button").textContent = loading ? "取得中…" : INFO_LABEL;
   }
 
   function fillSelect(element, values, labels, selected) {
@@ -271,22 +303,84 @@
     );
   }
 
+  function formatDateTime(seconds) {
+    const date = new Date(Number(seconds) * 1000);
+    if (!seconds || Number.isNaN(date.getTime())) return "";
+    return date.toLocaleString("ja-JP", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+  }
+
+  function historyTime(label, seconds) {
+    const wrap = document.createElement("span");
+    wrap.className = "history-time";
+    const caption = document.createElement("span");
+    caption.className = "history-time-label";
+    caption.textContent = label;
+    const time = document.createElement("time");
+    const date = new Date(Number(seconds) * 1000);
+    time.dateTime = date.toISOString();
+    time.textContent = formatDateTime(seconds);
+    wrap.append(caption, time);
+    return wrap;
+  }
+
+  function historyRow(job, trackNumber) {
+    const item = document.createElement("li");
+    item.className = "history-item";
+
+    const top = document.createElement("div");
+    top.className = "history-top";
+    const index = document.createElement("span");
+    index.className = "history-index";
+    index.setAttribute("aria-hidden", "true");
+    index.textContent = `A${String(trackNumber).padStart(2, "0")}`;
+    const titleWrap = document.createElement("span");
+    titleWrap.className = "history-title-wrap";
+    const title = document.createElement("span");
+    title.className = "history-title";
+    const titleText = job.playlist || "タイトル未取得";
+    title.textContent = titleText;
+    title.title = titleText;
+    const leader = document.createElement("span");
+    leader.className = "history-leader";
+    leader.setAttribute("aria-hidden", "true");
+    titleWrap.append(title, leader);
+    const status = document.createElement("span");
+    status.className = `history-status status-${job.status || "unknown"}`;
+    status.textContent = (STATUS[job.status] || [job.status || "不明"])[0];
+    top.append(index, titleWrap, status);
+    item.append(top);
+
+    const meta = document.createElement("div");
+    meta.className = "history-meta";
+    if (formatDateTime(job.created_at)) {
+      meta.append(historyTime("開始", job.created_at));
+    }
+    if (formatDateTime(job.finished_at)) {
+      meta.append(historyTime("終了", job.finished_at));
+    }
+    if (meta.children.length) item.append(meta);
+    return item;
+  }
+
   async function loadHistory() {
     try {
       const data = await api("/api/jobs");
       const list = $("history-list");
       list.replaceChildren();
+      let trackNumber = 0;
       for (const job of (data.jobs || []).slice(0, 12)) {
         if (!job.playlist && !job.finished_at) continue;
-        const item = document.createElement("li");
-        const title = document.createElement("span");
-        title.textContent = job.playlist || "(履歴)";
-        const status = document.createElement("span");
-        status.className = `status-${job.status}`;
-        status.textContent = (STATUS[job.status] || [job.status])[0];
-        item.append(title, status);
-        list.append(item);
+        trackNumber += 1;
+        list.append(historyRow(job, trackNumber));
       }
+      if (!list.children.length) setEmptyMessage(list, EMPTY_HISTORY);
     } catch (_) {
       // 履歴は補助情報なので失敗しても無視する
     }
@@ -330,13 +424,39 @@
     return `${minutes}:${rest}`;
   }
 
+  function totalDurationLabel(seconds) {
+    const total = Math.round(Number(seconds) || 0);
+    if (total <= 0) return "";
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const rest = String(total % 60).padStart(2, "0");
+    if (hours > 0) {
+      return `${hours}:${String(minutes).padStart(2, "0")}:${rest}`;
+    }
+    return `${minutes}:${rest}`;
+  }
+
   function renderInfo(info) {
     state.info = info;
+    const entries = info.entries || [];
     $("playlist-title").textContent = info.title || "Unknown";
-    $("playlist-count").textContent = `${info.total || 0}曲`;
+    let totalSeconds = 0;
+    let timedEntries = 0;
+    for (const entry of entries) {
+      const seconds = Number(entry.duration);
+      if (seconds > 0) {
+        totalSeconds += seconds;
+        timedEntries += 1;
+      }
+    }
+    const count = Number(info.total || entries.length || 0);
+    const allTimed = entries.length > 0 && timedEntries === entries.length;
+    const duration = allTimed ? totalDurationLabel(totalSeconds) : "";
+    $("playlist-count").textContent =
+      duration ? `${count}曲 · ${duration}` : `${count}曲`;
     const list = $("track-list");
     list.replaceChildren();
-    for (const entry of info.entries || []) {
+    for (const entry of entries) {
       const row = document.createElement("div");
       row.className = "track";
 
@@ -345,7 +465,9 @@
       number.textContent = String(entry.index || "").padStart(2, "0");
 
       const title = document.createElement("span");
+      title.className = "title";
       title.textContent = entry.title || "Unknown";
+      title.title = entry.title || "Unknown";
 
       const duration = document.createElement("span");
       duration.className = "dur";
@@ -353,6 +475,12 @@
 
       row.append(number, title, duration);
       list.append(row);
+    }
+    if (!entries.length) {
+      const empty = document.createElement("div");
+      empty.className = "track empty";
+      empty.textContent = "曲は含まれていません";
+      list.append(empty);
     }
     $("playlist-card").classList.remove("hidden");
   }
@@ -366,6 +494,7 @@
     }
     rememberUrl(payload.url);
     setBusy(true);
+    setInfoLoading(true);
     setBadge("情報取得中", "running");
     try {
       const data = await api("/api/info", {
@@ -379,6 +508,7 @@
       setBadge("エラー", "error");
       toast(`情報取得に失敗しました: ${error.message}`, true);
     } finally {
+      setInfoLoading(false);
       setBusy(false);
     }
   }
@@ -405,14 +535,15 @@
 
     stopPolling();
     state.jobId = null;
-    $("log").replaceChildren();
+    setEmptyMessage($("log"), EMPTY_LOG);
     $("summary").classList.add("hidden");
     $("summary").replaceChildren();
-    $("progress-bar").style.width = "0%";
+    setProgress(0);
     $("progress-label").textContent = dryRun
       ? "ドライランを実行中..."
       : "ジョブを開始しています...";
     setBadge(dryRun ? "ドライラン" : "開始中", "running");
+    setStartRunning(true);
     updateJobActions("running");
     setBusy(true);
     ensureNotificationPermission();
@@ -426,6 +557,7 @@
       pollJob();
     } catch (error) {
       setBusy(false);
+      setStartRunning(false);
       setBadge("エラー", "error");
       updateJobActions("error");
       $("progress-label").textContent = error.message;
@@ -470,7 +602,7 @@
     const current = Number(event.index ?? event.current ?? 0);
     const total = Number(event.total || 0);
     const percent = total > 0 ? Math.min(100, (current / total) * 100) : 0;
-    $("progress-bar").style.width = `${percent}%`;
+    setProgress(percent);
     if (event.type === "download") {
       const details = [];
       if (event.speed) details.push(event.speed);
@@ -487,9 +619,12 @@
 
   function summaryRow(label, value) {
     const row = document.createElement("div");
+    row.className = "summary-row";
     const strong = document.createElement("strong");
-    strong.textContent = `${label}: `;
+    strong.className = "summary-label";
+    strong.textContent = label;
     const span = document.createElement("span");
+    span.className = "summary-value";
     if (value instanceof Node) {
       span.append(value);
     } else {
@@ -519,7 +654,10 @@
       box.append(summaryRow("エラー", job.error || "不明なエラー"));
       return;
     }
-    if (!result) return;
+    if (!result) {
+      box.classList.add("hidden");
+      return;
+    }
 
     if (result.exit_code === 2) box.classList.add("warn");
     if (result.exit_code && result.exit_code !== 2) box.classList.add("error");
@@ -602,13 +740,15 @@
     for (const event of events.slice(-300)) {
       log.append(logLine(event));
     }
+    if (!log.children.length) setEmptyMessage(log, EMPTY_LOG);
     log.scrollTop = log.scrollHeight;
     updateProgress(events);
     renderSummary(job);
     updateJobActions(job.status);
 
     if (job.status === "done") {
-      $("progress-bar").style.width = "100%";
+      setProgress(100);
+      setStartRunning(false);
       $("progress-label").textContent = "完了しました";
       setBusy(false);
       stopPolling();
@@ -616,7 +756,8 @@
       toast("処理が完了しました");
       notify("ytm-playlist-dl", "ダウンロードが完了しました");
     } else if (job.status === "partial") {
-      $("progress-bar").style.width = "100%";
+      setProgress(100);
+      setStartRunning(false);
       $("progress-label").textContent = "一部の曲でエラーが発生しました";
       setBusy(false);
       stopPolling();
@@ -624,6 +765,7 @@
       toast("一部の曲でエラーが発生しました", true);
       notify("ytm-playlist-dl", "一部の曲でエラーが発生しました");
     } else if (job.status === "error") {
+      setStartRunning(false);
       $("progress-label").textContent = job.error || "エラー";
       setBusy(false);
       stopPolling();
@@ -631,6 +773,7 @@
       toast(`エラー: ${job.error || "不明なエラー"}`, true);
       notify("ytm-playlist-dl", job.error || "エラーが発生しました");
     } else if (job.status === "cancelled") {
+      setStartRunning(false);
       $("progress-label").textContent = "キャンセルされました";
       setBusy(false);
       stopPolling();
@@ -651,6 +794,7 @@
       setBadge("エラー", "error");
       $("progress-label").textContent = error.message;
       setBusy(false);
+      setStartRunning(false);
       updateJobActions("error");
       toast(`状況取得に失敗しました: ${error.message}`, true);
       return;
@@ -684,7 +828,7 @@
     $("update-button").addEventListener("click", checkForUpdates);
     $("cancel-button").addEventListener("click", cancelJob);
     $("retry-button").addEventListener("click", () => startJob(false));
-    $("clear-log").addEventListener("click", () => $("log").replaceChildren());
+    $("clear-log").addEventListener("click", () => setEmptyMessage($("log"), EMPTY_LOG));
     $("url").addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();

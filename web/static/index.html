@@ -147,12 +147,29 @@
 
     <section class="panel result-panel">
       <div class="result-head">
-        <h2>実行状況</h2>
-        <span id="job-status" class="badge idle">未実行</span>
+        <div class="result-masthead">
+          <p class="result-eyebrow" lang="en">PLAYLIST PRESSING SHEET · SIDE A</p>
+          <h2>実行状況</h2>
+        </div>
+        <div class="status-stamp-group">
+          <span class="status-caption" lang="en" aria-hidden="true">STATUS</span>
+          <span id="job-status" class="badge idle">未実行</span>
+        </div>
       </div>
 
-      <div class="progress-wrap">
-        <div id="progress-bar" class="progress-bar" style="width:0%"></div>
+      <div class="progress-caption" aria-hidden="true">
+        <span lang="en">PLAYBACK PROGRESS</span>
+        <span class="progress-caption-rule"></span>
+        <span lang="en">SIDE A</span>
+      </div>
+      <div class="progress-head">
+        <div class="progress-wrap">
+          <div id="progress-bar" class="progress-bar" role="progressbar"
+               aria-label="進捗" aria-valuemin="0" aria-valuemax="100"
+               aria-valuenow="0" aria-valuetext="0%" style="width:0%"></div>
+          <span class="progress-ticks" aria-hidden="true"></span>
+        </div>
+        <span id="progress-percent" class="progress-percent">0%</span>
       </div>
       <p id="progress-label" class="muted">ダウンロードを開始するとここに進捗が表示されます。</p>
       <div class="job-actions">
@@ -163,15 +180,31 @@
       <div id="summary" class="summary hidden"></div>
 
       <div class="log-head">
-        <h3>ログ</h3>
+        <h3>
+          <span class="heading-main">ログ</span>
+          <span class="heading-sub" lang="en">SESSION NOTES</span>
+        </h3>
         <button type="button" id="clear-log" class="ghost small">クリア</button>
       </div>
-      <ol id="log" class="log"></ol>
+      <ol id="log" class="log" aria-label="実行ログ">
+        <li class="empty">まだログはありません</li>
+      </ol>
 
       <div class="log-head history-head">
-        <h3>履歴</h3>
+        <h3>
+          <span class="heading-main">履歴</span>
+          <span class="heading-sub" lang="en">PAST PRESSINGS</span>
+        </h3>
       </div>
-      <ul id="history-list" class="history-list"></ul>
+      <ul id="history-list" class="history-list" aria-label="過去の実行">
+        <li class="empty">過去の実行はまだありません</li>
+      </ul>
+
+      <p class="sleeve-colophon" aria-hidden="true">
+        <span>33⅓ RPM</span>
+        <span>STEREO</span>
+        <span>LOCAL PRESSING</span>
+      </p>
     </section>
   </main>
 

@@ -84,8 +84,8 @@ scripts/build-bundle.sh \
 
 ```text
 dist/
-├── ytm-playlist-dl-0.6.0-linux-amd64.tar.gz
-├── ytm-playlist-dl-0.6.0-windows-amd64.zip
+├── ytm-playlist-dl-0.7.0-linux-amd64.tar.gz
+├── ytm-playlist-dl-0.7.0-windows-amd64.zip
 └── ...
 ```
 
@@ -362,8 +362,8 @@ dist/ytm-playlist-dl-<version>-linux-amd64/
 ```bash
 scripts/build-windows-installer.sh \
   --bundle dist/ytm-playlist-dl-windows-amd64 \
-  --version 0.6.0 \
-  --out dist/ytm-playlist-dl-0.6.0-windows-amd64-setup.exe
+  --version 0.7.0 \
+  --out dist/ytm-playlist-dl-0.7.0-windows-amd64-setup.exe
 ```
 
 NSIS の `makensis` が必要です。インストーラはユーザー領域
@@ -376,7 +376,7 @@ NSIS の `makensis` が必要です。インストーラはユーザー領域
 scripts/build-linux-packages.sh \
   --bundle dist/ytm-playlist-dl-linux-amd64 \
   --arch amd64 \
-  --version 0.6.0 \
+  --version 0.7.0 \
   --out dist
 ```
 

@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUNDLE=""
 ARCH="amd64"
-VERSION="${VERSION:-0.6.0}"
+VERSION="${VERSION:-0.7.0}"
 OUT=""
 APPIMAGE=1
 
@@ -15,7 +15,7 @@ Usage: scripts/build-linux-packages.sh --bundle DIR [options]
 Options:
   --bundle DIR       Linux bundle directory built by build-bundle.sh
   --arch ARCH        amd64 or arm64 (default: amd64)
-  --version VERSION  package version (default: 0.6.0)
+  --version VERSION  package version (default: 0.7.0)
   --out DIR          output directory (default: dist)
   --no-appimage      skip AppImage creation
   -h, --help         show this help
