@@ -173,9 +173,11 @@ ytm-playlist-dl/
 - `cmd/ytm-playlist-dl-desktop` でネイティブウィンドウを表示
 - 既存の Web UI / API / サービス層をそのまま利用
 - Wails v3.1 の purego バックエンドで CGO なしビルド
-- `CGO_ENABLED=0 go build -tags purego,production`
-- Windows: WebView2、macOS: WKWebView、Linux: GTK4 / WebKitGTK 6.0
-- Linux 旧環境向け: `-tags purego,gtk3,production`（GTK3 / WebKit2GTK 4.1）
+- 既定のローカルビルド: `CGO_ENABLED=0 go build -tags purego,production`（Linux は GTK4 / WebKitGTK 6.0）
+- Linux の GTK3 / WebKit2GTK 4.1 向け: `--gtk3` または `-tags purego,gtk3,production`
+- Windows: WebView2、macOS: WKWebView
+- GitHub Releases の Linux 版は GTK3 バックエンドでビルド
+- deb / rpm は GTK3 / WebKit2GTK 4.1 のランタイム依存を宣言（パッケージングには `--gtk3` バンドルを使用）
 - 出力フォルダ選択ダイアログ
 - 出力フォルダ / ZIP / プレイリスト一覧を開く
 - アプリケーションメニュー / システムトレイ
@@ -197,14 +199,15 @@ ytm-playlist-dl/
 ### 18. リリース
 - `.github/workflows/release.yml`
 - タグ `v*` の push で Linux / Windows のバンドルを生成
-- Linux deb / rpm、Windows インストーラ
-- AppImage は `scripts/build-linux-packages.sh` で手動生成可能
+- Linux deb / rpm（GTK3 / WebKit2GTK 4.1 のランタイム依存を宣言）、Windows インストーラ
+- AppImage は `scripts/build-linux-packages.sh` で手動生成可能（GTK3 バンドルを使用）
 - 更新用の裸バイナリ、`SHA256SUMS`、SBOM を生成
+- `SHA256SUMS` はすべての `ytm-playlist-dl-*` リリースアセットを対象
 - GitHub Release を自動作成
-- 更新用アセット:
-  - `ytm-playlist-dl-desktop-linux-amd64`
-  - `ytm-playlist-dl-desktop-linux-arm64`
-  - `ytm-playlist-dl-desktop-windows-amd64.exe`
+- 更新用アセット（自動更新専用。手動ダウンロード用ではない）:
+  - `ytm-playlist-dl-desktop-update-linux-amd64`
+  - `ytm-playlist-dl-desktop-update-linux-arm64`
+  - `ytm-playlist-dl-desktop-update-windows-amd64.exe`
   - `SHA256SUMS`
 
 ### 19. 診断・依存更新

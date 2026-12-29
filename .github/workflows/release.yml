@@ -35,7 +35,7 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
           else
-            echo "value=0.7.0" >> "$GITHUB_OUTPUT"
+            echo "value=0.8.0" >> "$GITHUB_OUTPUT"
           fi
       - name: Install NSIS
         if: matrix.os == 'windows'
@@ -43,12 +43,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y nsis
       - name: Build portable bundle
+        shell: bash
         run: |
+          extra=()
+          if [[ "${{ matrix.os }}" == "linux" ]]; then
+            extra=(--gtk3)
+          fi
           scripts/build-bundle.sh \
             --os "${{ matrix.os }}" \
             --arch "${{ matrix.arch }}" \
             --version "${{ steps.version.outputs.value }}" \
-            --desktop
+            --desktop \
+            "${extra[@]}"
       - name: Build Linux packages
         if: matrix.os == 'linux'
         run: |
@@ -72,7 +78,7 @@ jobs:
           suffix=""
           if [[ "${{ matrix.os }}" == "windows" ]]; then suffix=".exe"; fi
           cp "dist/ytm-playlist-dl-${{ matrix.os }}-${{ matrix.arch }}/ytm-playlist-dl-desktop${suffix}" \
-             "release-assets/ytm-playlist-dl-desktop-${{ matrix.os }}-${{ matrix.arch }}${suffix}"
+             "release-assets/ytm-playlist-dl-desktop-update-${{ matrix.os }}-${{ matrix.arch }}${suffix}"
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -113,7 +119,7 @@ jobs:
           if [[ -d release-assets ]]; then cp release-assets/* .; fi
           if [[ -d dist ]]; then cp dist/* .; fi
           rm -rf release-assets dist
-          sha256sum ytm-playlist-dl-desktop-* > SHA256SUMS
+          sha256sum ytm-playlist-dl-* > SHA256SUMS
           cat SHA256SUMS
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUNDLE=""
 ARCH="amd64"
-VERSION="${VERSION:-0.7.0}"
+VERSION="${VERSION:-0.8.0}"
 OUT=""
 APPIMAGE=1
 
@@ -15,7 +15,7 @@ Usage: scripts/build-linux-packages.sh --bundle DIR [options]
 Options:
   --bundle DIR       Linux bundle directory built by build-bundle.sh
   --arch ARCH        amd64 or arm64 (default: amd64)
-  --version VERSION  package version (default: 0.7.0)
+  --version VERSION  package version (default: 0.8.0)
   --out DIR          output directory (default: dist)
   --no-appimage      skip AppImage creation
   -h, --help         show this help
@@ -68,6 +68,15 @@ priority: optional
 maintainer: Mikan256
 description: Download YouTube Music playlists and videos
 license: MIT
+overrides:
+  deb:
+    depends:
+      - "libgtk-3-0t64 | libgtk-3-0"
+      - "libwebkit2gtk-4.1-0"
+  rpm:
+    depends:
+      - "libgtk-3.so.0()(64bit)"
+      - "libwebkit2gtk-4.1.so.0()(64bit)"
 contents:
   - src: ${BUNDLE}/ytm-playlist-dl-desktop
     dst: /opt/ytm-playlist-dl/ytm-playlist-dl-desktop

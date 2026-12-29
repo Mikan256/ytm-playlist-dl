@@ -38,8 +38,12 @@ EBU R128 のアルバムモードで音量を統一する Go 製 CLI / Web UI �
 - ffmpeg / ffprobe（音量処理・メタデータ埋め込みを使う場合）
 
 デスクトップ版は Wails v3 を使用します。
-Linux では GTK4 / WebKitGTK 6.0 のランタイムが必要です
-（古い環境では GTK3 / WebKit2GTK 4.1 向けにビルドできます）。
+ローカルで既定ビルドした Linux 版は GTK4 / WebKitGTK 6.0 のランタイムが必要です。
+GTK3 / WebKit2GTK 4.1 向けには `--gtk3`（または
+`-tags purego,gtk3,production`）でビルドできます。
+GitHub Releases の Linux 版は、より多くのディストリビューションで動作するよう
+GTK3 バックエンドでビルドし、deb / rpm パッケージではランタイム依存
+（GTK3 / WebKit2GTK 4.1）を宣言しています。
 
 同梱バンドル版は yt-dlp / ffmpeg / ffprobe をすべて含むため、
 これらを別途インストールする必要はありません。
@@ -84,8 +88,8 @@ scripts/build-bundle.sh \
 
 ```text
 dist/
-├── ytm-playlist-dl-0.7.0-linux-amd64.tar.gz
-├── ytm-playlist-dl-0.7.0-windows-amd64.zip
+├── ytm-playlist-dl-0.8.0-linux-amd64.tar.gz
+├── ytm-playlist-dl-0.8.0-windows-amd64.zip
 └── ...
 ```
 
@@ -316,8 +320,10 @@ Wails v3.1 の purego バックエンドを使うため、Linux でも C コン�
 - Windows: WebView2
 - macOS: WKWebView（OS 標準）
   - `.app` の場合は `Contents/Resources/bin/` も探索します
-- Linux: GTK4 / WebKitGTK 6.0
-  - 古い環境では `-tags purego,gtk3,production` と GTK3 / WebKit2GTK 4.1
+- Linux: GTK4 / WebKitGTK 6.0（既定のローカルビルド）
+  - GTK3 / WebKit2GTK 4.1 向けは `-tags purego,gtk3,production`（または
+    `scripts/build-bundle.sh --desktop --gtk3`）でビルド
+  - GitHub Releases の Linux 版は GTK3 バックエンドでビルド
 
 ### デスクトップ版の機能
 
@@ -343,6 +349,9 @@ Wails v3.1 の purego バックエンドを使うため、Linux でも C コン�
 
 ```bash
 scripts/build-bundle.sh --desktop
+
+# Linux で GTK3 / WebKit2GTK 4.1 バックエンド向けにビルド
+scripts/build-bundle.sh --os linux --desktop --gtk3
 ```
 
 生成物に `ytm-playlist-dl-desktop` と `bin/yt-dlp` / `ffmpeg` / `ffprobe`、
@@ -362,8 +371,8 @@ dist/ytm-playlist-dl-<version>-linux-amd64/
 ```bash
 scripts/build-windows-installer.sh \
   --bundle dist/ytm-playlist-dl-windows-amd64 \
-  --version 0.7.0 \
-  --out dist/ytm-playlist-dl-0.7.0-windows-amd64-setup.exe
+  --version 0.8.0 \
+  --out dist/ytm-playlist-dl-0.8.0-windows-amd64-setup.exe
 ```
 
 NSIS の `makensis` が必要です。インストーラはユーザー領域
@@ -372,17 +381,47 @@ NSIS の `makensis` が必要です。インストーラはユーザー領域
 
 ### Linux パッケージ
 
+`.deb` / `.rpm` は GTK3 / WebKit2GTK 4.1 のランタイム依存を宣言するため、
+GTK3 バックエンドでビルドしたバンドルを用意します
+（`--arch` はバンドルと同じ amd64 / arm64 を指定）。
+
 ```bash
+scripts/build-bundle.sh --os linux --arch amd64 --desktop --gtk3
+
 scripts/build-linux-packages.sh \
   --bundle dist/ytm-playlist-dl-linux-amd64 \
   --arch amd64 \
-  --version 0.7.0 \
+  --version 0.8.0 \
   --out dist
 ```
 
 `.deb` / `.rpm` / `.AppImage` を生成できます。
 `nfpm` と AppImage のビルドツールが必要です。
 リリースワークフローでは deb / rpm を自動生成します。
+リリース用 Linux デスクトップバイナリは GTK3 バックエンドでビルドされ、
+`.deb` / `.rpm` には GTK3 / WebKit2GTK 4.1 のランタイム依存が宣言されています
+（apt / dnf が自動的にインストールします）。
+
+### GitHub Releases の配布物
+
+GitHub Releases には用途別に以下のアセットが公開されます。
+
+- Windows:
+  - `ytm-playlist-dl-<version>-windows-amd64-setup.exe`（推奨）:
+    GUI と yt-dlp / ffmpeg / ffprobe を同梱したインストーラ。
+    WebView2 ランタイムが必要です（Windows 11 および更新済みの Windows 10 には
+    標準で含まれます）。
+  - `ytm-playlist-dl-<version>-windows-amd64.zip`:
+    ポータブル版。展開して `ytm-playlist-dl-desktop.exe` を実行します。
+- Linux:
+  - `ytm-playlist-dl-<version>-linux-<arch>.deb` / `.rpm`（推奨）:
+    GUI と yt-dlp / ffmpeg / ffprobe を同梱。apt / dnf が GTK3 / WebKit2GTK 4.1 の
+    ランタイム依存を自動的にインストールします。
+  - `ytm-playlist-dl-<version>-linux-<arch>.tar.gz`:
+    同じ同梱物を含むポータブル版。GTK3 / WebKit2GTK 4.1 ランタイムが
+    事前にインストールされている必要があります。
+- `ytm-playlist-dl-desktop-update-*`: 自動アップデート更新用の裸のバイナリです。
+  手動でダウンロードして使うアプリではありません。
 
 ### 自動アップデート
 
@@ -393,12 +432,14 @@ scripts/build-linux-packages.sh \
 - `SHA256SUMS` によるダイジェスト検証
 - Linux / Windows のデスクトップ版を更新対象にする（macOSは対象外）
 
-リリースには以下の「裸の」デスクトップバイナリが必要です。
+リリースには自動アップデート用の「裸の」デスクトップバイナリが更新アセットとして
+含まれます。これらはアプリ本体の自動更新専用であり、手動でダウンロードして
+使用するものではありません。
 
 ```text
-ytm-playlist-dl-desktop-linux-amd64
-ytm-playlist-dl-desktop-linux-arm64
-ytm-playlist-dl-desktop-windows-amd64.exe
+ytm-playlist-dl-desktop-update-linux-amd64
+ytm-playlist-dl-desktop-update-linux-arm64
+ytm-playlist-dl-desktop-update-windows-amd64.exe
 SHA256SUMS
 ```
 

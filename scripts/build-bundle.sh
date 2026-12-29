@@ -7,17 +7,19 @@ set -euo pipefail
 #   scripts/build-bundle.sh
 #   scripts/build-bundle.sh --os windows --arch amd64
 #   scripts/build-bundle.sh --os linux --arch arm64
+#   scripts/build-bundle.sh --os linux --arch amd64 --desktop --gtk3
 #   scripts/build-bundle.sh --yt-dlp ./yt-dlp --ffmpeg ./ffmpeg --ffprobe ./ffprobe
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OS="$(go env GOOS)"
 ARCH="$(go env GOARCH)"
 OUT=""
-VERSION="${VERSION:-0.7.0}"
+VERSION="${VERSION:-0.8.0}"
 YTDLP_PATH=""
 FFMPEG_PATH=""
 FFPROBE_PATH=""
 DESKTOP=0
+GTK3=0
 
 usage() {
   cat <<'USAGE'
@@ -27,11 +29,12 @@ Options:
   --os OS              linux, darwin or windows (default: go env GOOS)
   --arch ARCH          amd64 or arm64 (default: go env GOARCH)
   --out DIR            output directory (default: dist/ytm-playlist-dl-OS-ARCH)
-  --version VERSION    version embedded in the binaries (default: 0.7.0)
+  --version VERSION    version embedded in the binaries (default: 0.8.0)
   --yt-dlp PATH        use a local yt-dlp instead of downloading
   --ffmpeg PATH        use a local ffmpeg instead of downloading
   --ffprobe PATH       use a local ffprobe instead of downloading
   --desktop            also build the Wails v3 desktop application
+  --gtk3               Linux only: build desktop with GTK3 / WebKit2GTK 4.1
   -h, --help           show this help
 USAGE
 }
@@ -46,6 +49,7 @@ while [[ $# -gt 0 ]]; do
     --ffmpeg) FFMPEG_PATH="$2"; shift 2 ;;
     --ffprobe) FFPROBE_PATH="$2"; shift 2 ;;
     --desktop) DESKTOP=1; shift ;;
+    --gtk3) GTK3=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -55,6 +59,16 @@ case "$OS/$ARCH" in
   linux/amd64|linux/arm64|darwin/amd64|darwin/arm64|windows/amd64) ;;
   *) echo "Unsupported target: $OS/$ARCH" >&2; exit 2 ;;
 esac
+
+if [[ "$GTK3" -eq 1 && "$OS" != "linux" ]]; then
+  echo "--gtk3 is only supported for Linux target" >&2
+  exit 2
+fi
+
+if [[ "$GTK3" -eq 1 && "$DESKTOP" -ne 1 ]]; then
+  echo "--gtk3 requires --desktop" >&2
+  exit 2
+fi
 
 SUFFIX=""
 if [[ "$OS" == "windows" ]]; then
@@ -172,8 +186,12 @@ CGO_ENABLED=0 GOOS="$OS" GOARCH="$ARCH" go build -trimpath \
 
 if [[ "$DESKTOP" -eq 1 ]]; then
   echo "Building Wails v3 desktop application for $OS/$ARCH"
+  DESKTOP_TAGS="purego,production"
+  if [[ "$GTK3" -eq 1 ]]; then
+    DESKTOP_TAGS="purego,gtk3,production"
+  fi
   CGO_ENABLED=0 GOOS="$OS" GOARCH="$ARCH" go build -trimpath \
-    -tags purego,production \
+    -tags "$DESKTOP_TAGS" \
     -ldflags "-s -w -X github.com/Mikan256/ytm-playlist-dl/internal/cli.Version=$VERSION" \
     -o "$OUT/ytm-playlist-dl-desktop$SUFFIX" \
     "$ROOT/cmd/ytm-playlist-dl-desktop"
